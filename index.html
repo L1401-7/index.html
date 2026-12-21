@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>For Ban</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #070506;
+      color: #f4d28b;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      font-family: "Courier New", Courier, monospace;
+      padding: 12px;
+    }
+    #stage {
+      white-space: pre;
+      font-family: "Courier New", Courier, monospace;
+      line-height: 1.05;
+      letter-spacing: 0.05em;
+      font-size: clamp(6px, 2.15vw, 15px);
+      text-align: center;
+      user-select: none;
+      text-shadow: 0 0 8px rgba(244, 198, 102, 0.28);
+    }
+    #hint {
+      position: fixed;
+      bottom: 18px;
+      font-size: 12px;
+      color: rgba(244, 210, 139, 0.45);
+      letter-spacing: 0.12em;
+      cursor: pointer;
+    }
+    .gold { color: #f6c96c; }
+    .gold-dim { color: #8c6a2c; }
+    .paper { color: #fff1cf; text-shadow: 0 0 10px rgba(255, 224, 150, 0.45); }
+    .heart-bright { color: #ff6b8b; text-shadow: 0 0 14px rgba(255, 90, 130, 0.65); }
+    .heart-mid { color: #e03158; }
+    .heart-label { color: #fff3f6; font-weight: bold; text-shadow: 0 0 12px rgba(255, 130, 160, 0.85); }
+    .red-bright { color: #ff5b6e; text-shadow: 0 0 10px rgba(255, 70, 95, 0.55); }
+    .red-mid { color: #d62d48; }
+    .red-dark { color: #7a1728; }
+    .stem { color: #3a8f54; }
+    .spark { color: rgba(255, 220, 180, 0.35); }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+  <div id="hint">tap to replay</div>
+
+  <script>
+    const W = 58;
+    const H = 26;
+    const stage = document.getElementById("stage");
+    const hint = document.getElementById("hint");
+    const MESSAGE = [
+      "My Dear Ban,",
+      "",
+      "Some words fade,",
+      "But a rose blooms for you."
+    ];
+    const HEART_ART = [
+      "      .::::::.          .::::::.      ",
+      "    .::::::::::.      .::::::::::.    ",
+      "   .::::::::::::::.  .::::::::::::::.   ",
+      "  .::::::::::::::::::::::::::::::::::.  ",
+      "  ::::::::::::::::::::::::::::::::::::  ",
+      "  ::::::::::::::::::::::::::::::::::::  ",
+      "  .::::::::::::::::L&B::::::::::::::::. ",
+      "   '::::::::::::::::::::::::::::::::'   ",
+      "    '::::::::::::::::::::::::::::::'    ",
+      "      '::::::::::::::::::::::::::'      ",
+      "        '::::::::::::::::::::::'        ",
+      "          '::::::::::::::::::'          ",
+      "            '::::::::::::::'            ",
+      "              '::::::::::'              ",
+      "                '::::::'                ",
+      "                  '::'                  "
+    ];
+
+    let startTime = performance.now();
+    const stars = [];
+    for (let i = 0; i < 42; i++) {
+      stars.push({
+        x: Math.floor(Math.random() * W),
+        y: Math.floor(Math.random() * H),
+        ch: Math.random() > 0.5 ? "." : "`",
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    function esc(ch) {
+      if (ch === "<") return "&lt;";
+      if (ch === ">") return "&gt;";
+      if (ch === "&") return "&amp;";
+      return ch;
+    }
+
+    function span(cls, ch) {
+      return `<span class="${cls}">${esc(ch)}</span>`;
+    }
+
+    function render(now) {
+      const t = (now - startTime) / 1000;
+      let out = "";
+
+      const envLeft = 7, envRight = W - 8;
+      const envTop = 5, envBottom = H - 5;
+      const midX = (W - 1) / 2;
+
+      const openProgress = Math.max(0, Math.min(1, (t - 2.0) / 1.4));
+      const letterRise = Math.max(0, Math.min(1, (t - 2.6) / 1.5));
+      const bloom = Math.max(0, Math.min(1, (t - 11.4) / 2.6));
+
+      const starMap = new Map();
+      for (const s of stars) {
+        if (Math.sin(t * 1.8 + s.phase) > 0.15) {
+          starMap.set(`${s.x},${s.y}`, s.ch);
+        }
+      }
+
+      const heartStartY = Math.floor((H - HEART_ART.length) / 2);
+      const heartPulse = 1 + 0.04 * Math.sin(t * 4.2);
+
+      for (let y = 0; y < H; y++) {
+        let row = "";
+        for (let x = 0; x < W; x++) {
+          let cell = " ";
+
+          if (t < 7.2) {
+            // Stage 1 & 2: Sealed Envelope -> Opening -> Letter
+            const insideEnv = x >= envLeft && x <= envRight && y >= envTop && y <= envBottom;
+            const onBorder =
+              (x === envLeft || x === envRight) && y >= envTop && y <= envBottom ||
+              (y === envTop || y === envBottom) && x >= envLeft && x <= envRight;
+
+            const flapTipY = (envTop + 8) - openProgress * 12;
+            const flapSlope = (flapTipY - envTop) / ((envRight - envLeft) / 2);
+            const expectedFlapY = envTop + flapSlope * (midX - Math.abs(x - midX));
+            const onFlap =
+              x >= envLeft && x <= envRight &&
+              Math.abs(y - expectedFlapY) < 0.7 &&
+              y >= Math.max(1, envTop - 6) && y <= envBottom;
+
+            const paperTop = Math.round(envTop + 2 - letterRise * 4);
+            const paperBottom = Math.round(envBottom - 1 - letterRise * 2);
+            const inPaper =
+              t >= 2.2 &&
+              x >= envLeft + 3 && x <= envRight - 3 &&
+              y >= paperTop && y <= paperBottom;
+
+            if (inPaper) {
+              const paperBorder =
+                x === envLeft + 3 || x === envRight - 3 ||
+                y === paperTop || y === paperBottom;
+              const msgStartY = paperTop + Math.floor((paperBottom - paperTop - MESSAGE.length) / 2) + 1;
+              const msgIdx = y - msgStartY;
+              if (msgIdx >= 0 && msgIdx < MESSAGE.length) {
+                const line = MESSAGE[msgIdx];
+                const startX = Math.floor(midX - line.length / 2);
+                const charIdx = x - startX;
+                if (charIdx >= 0 && charIdx < line.length && line[charIdx] !== " ") {
+                  cell = span("paper", line[charIdx]);
+                } else if (paperBorder) {
+                  cell = span("gold", "=");
+                } else {
+                  cell = " ";
+                }
+              } else if (paperBorder) {
+                cell = span("gold", (x === envLeft + 3 || x === envRight - 3) ? "|" : "-");
+              } else {
+                cell = (x + y) % 11 === 0 ? span("gold-dim", ".") : " ";
+              }
+            } else if (onBorder) {
+              cell = span("gold", "#");
+            } else if (onFlap) {
+              cell = span("gold", "/");
+            } else if (insideEnv) {
+              const dSeal = Math.hypot(x - midX, (y - (envTop + 7)) * 1.4);
+              if (openProgress < 0.25 && dSeal < 2.2) {
+                cell = span("red-bright", "@");
+              } else {
+                const shade = ".:-=+";
+                cell = span("gold-dim", shade[(x * 3 + y * 5) % shade.length]);
+              }
+            } else if (starMap.has(`${x},${y}`)) {
+              cell = span("spark", starMap.get(`${x},${y}`));
+            }
+          } else if (t < 11.2) {
+            // Stage 3: Big ASCII Heart with L&B in the middle
+            const hy = y - heartStartY;
+            let placed = false;
+            if (hy >= 0 && hy < HEART_ART.length) {
+              const line = HEART_ART[hy];
+              const scaleOffset = Math.round((heartPulse - 1) * 8);
+              const hx = x - Math.floor((W - line.length) / 2);
+              if (hx >= 0 && hx < line.length) {
+                const ch = line[hx];
+                const labelPos = line.indexOf("L&B");
+                if (labelPos !== -1 && hx >= labelPos && hx < labelPos + 3) {
+                  cell = span("heart-label", ch);
+                  placed = true;
+                } else if (ch !== " " && Math.abs(hx - line.length / 2) <= line.length / 2 + scaleOffset) {
+                  const isEdge = ch === "." || ch === "'" || ch === ":";
+                  cell = span(isEdge ? "heart-mid" : "heart-bright", ch);
+                  placed = true;
+                }
+              }
+            }
+            if (!placed && starMap.has(`${x},${y}`)) {
+              cell = span("spark", starMap.get(`${x},${y}`));
+            }
+          } else {
+            // Stage 4: Blooming ASCII Rose
+            const cx = midX;
+            const cy = 9.5;
+            const nx = (x - cx) / 14.5;
+            const ny = (y - cy) / 7.8;
+            const r = Math.hypot(nx, ny);
+            const theta = Math.atan2(ny, nx);
+
+            const sway = Math.sin(t * 1.4) * 0.12;
+            const petalWave =
+              0.68 +
+              0.22 * Math.cos(5 * theta + t * 0.55) +
+              0.12 * Math.sin(3 * theta - t * 0.4);
+            const edge = petalWave * (0.28 + 0.72 * bloom);
+
+            const stemX = cx + Math.sin((y - cy) * 0.25 + sway) * 0.9;
+            const isStem = y >= 14 && y <= H - 2 && Math.abs(x - stemX) < 0.95;
+
+            const leafLeft =
+              y >= 17 && y <= 20 &&
+              x >= stemX - 6 && x <= stemX - 1 &&
+              Math.abs((y - 18.5) - (x - (stemX - 3.5)) * 0.35) < 1.05;
+            const leafRight =
+              y >= 19 && y <= 22 &&
+              x >= stemX + 1 && x <= stemX + 6 &&
+              Math.abs((y - 20.5) + (x - (stemX + 3.5)) * 0.35) < 1.05;
+
+            if (r <= edge && y <= 16.5) {
+              const palette = " .:-=+*#%@";
+              const depth = Math.max(0, 1 - r / Math.max(0.01, edge));
+              const idx = Math.min(palette.length - 1, Math.floor(depth * palette.length));
+              const ch = palette[idx];
+              if (depth > 0.58) cell = span("red-bright", ch);
+              else if (depth > 0.3) cell = span("red-mid", ch);
+              else cell = span("red-dark", ch);
+            } else if (isStem && bloom > 0.2) {
+              cell = span("stem", "|");
+            } else if ((leafLeft || leafRight) && bloom > 0.45) {
+              cell = span("stem", leafLeft ? "\\" : "/");
+            } else if (starMap.has(`${x},${y}`)) {
+              cell = span("spark", starMap.get(`${x},${y}`));
+            }
+          }
+
+          row += cell;
+        }
+        out += row + "\n";
+      }
+
+      stage.innerHTML = out;
+      requestAnimationFrame(render);
+    }
+
+    function replay() {
+      startTime = performance.now();
+    }
+
+    document.body.addEventListener("click", replay);
+    hint.addEventListener("click", (e) => { e.stopPropagation(); replay(); });
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
